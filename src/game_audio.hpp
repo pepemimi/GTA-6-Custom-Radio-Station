@@ -1,6 +1,6 @@
 // game_audio.hpp  --  the music buffer Custom's native station plays from.
 //
-// Every source (your files, YouTube, Plex, Subsonic, Spotify recorded from the app) is resampled to the game's
+// Every source (your files, YouTube, Plex, Subsonic, Jellyfin, Spotify recorded from the app) is resampled to the game's
 // 48 kHz, boosted (music_boost, with a limiter) and written into one ring of about 8 s. Custom's voices in the
 // game (real_station.cpp, the native radio) each read it from their own position, like listeners of a live
 // station; the radio engine keeps it filled about 0.7 s ahead of the slowest of them.

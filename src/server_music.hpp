@@ -1,4 +1,4 @@
-// server_music.hpp  --  what the music servers (Plex, Subsonic) have in common (no game code here).
+// server_music.hpp  --  what the music servers (Plex, Subsonic, Jellyfin) have in common (no game code here).
 //
 // Songs on a server are downloaded as they come up (the playing one and the next) into a cache folder of
 // that server and play like local files: same decoders, same loudness evening-out, same sound through the
@@ -39,7 +39,7 @@ unsigned long http_get(const Get& get, std::string* body, const std::wstring& fi
 
 } // namespace server
 
-// A server's song cache and the thread that fills it. Song ids are the cache's prefix ("plex-") and a name
+// A server's song cache and the thread that fills it. Song ids start with that cache's prefix and a name
 // that is safe as a file name.
 class SongCache {
 public:

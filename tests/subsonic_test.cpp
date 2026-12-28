@@ -1,7 +1,8 @@
-// Tests the Subsonic client, and the parts it shares with Plex, against a small HTTP server in this process.
+// Tests the Subsonic, Plex and Jellyfin clients against a small HTTP server in this process.
 // Only 127.0.0.1 is used. The answers follow what Navidrome, Gonic and older Subsonic servers send.
 #include "../src/plex.hpp"
 #include "../src/subsonic.hpp"
+#include "../src/jellyfin.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -544,6 +545,77 @@ void plex()
     fm::plex_stop();
     CHECK(!in_log("plextoken"));
 }
+
+void jellyfin()
+{
+    const auto def = fm::jellyfin_parse(fm::kDefaultJellyfinTxt);
+    CHECK(!def.on() && def.library && def.cache_mb == 2048 && def.limit == 0);
+    CHECK(fm::jellyfin_sources(def).size() == 1);
+    const auto parsed = fm::jellyfin_parse(
+        "SERVER=https://name:password@media.example/base/?secret=hidden\r\napi_key=jf-key\r\nuser=DJ\r\n"
+        "library=0\nplaylist=Mix\nplaylist=*\nparent_id=folder-id\ngenre=Rock\nlimit=125\ncache_mb=512\n");
+    CHECK(parsed.server == "https://media.example/base" && parsed.api_key == "jf-key" && parsed.user == "DJ");
+    CHECK(!parsed.library && parsed.playlists == std::vector<std::string>({"Mix", "*"}));
+    CHECK(parsed.parent_ids == std::vector<std::string>{"folder-id"} && parsed.genres == std::vector<std::string>{"Rock"});
+    CHECK(parsed.limit == 125 && parsed.cache_mb == 512 && fm::jellyfin_sources(parsed).size() == 4);
+    CHECK(fm::jellyfin_parse("server=https://").server.empty());
+
+    const std::string album_track = "11111111111111111111111111111111";
+    const std::string playlist_track = "22222222222222222222222222222222";
+    const std::string folder_track = "33333333333333333333333333333333";
+    const std::string genre_track = "44444444444444444444444444444444";
+    const std::string all_playlist_track = "55555555555555555555555555555555";
+    Server s([&](const Request& r) -> Response {
+        if (r.raw.find("X-Emby-Token: jf-key") == std::string::npos) return {"", 401};
+        if (r.method == "/Users")
+            return {R"([{"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"DJ"}])"};
+        if (r.method == "/Users/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Items") {
+            if (r["IncludeItemTypes"] == "Playlist")
+                return {R"({"Items":[{"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"Mix"},)"
+                        R"({"Id":"cccccccccccccccccccccccccccccccc","Name":"Chill"}],"TotalRecordCount":2})"};
+            std::string id = r["Genres"] == "Rock" ? genre_track :
+                             r["ParentId"] == "folder-id" ? folder_track :
+                             r["ParentId"] == "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" ? playlist_track :
+                             r["ParentId"] == "cccccccccccccccccccccccccccccccc" ? all_playlist_track : album_track;
+            const std::string title = r["Genres"] == "Rock" ? "Rock song" :
+                                      r["ParentId"] == "folder-id" ? "Folder song" :
+                                      r["ParentId"] == "cccccccccccccccccccccccccccccccc" ? "Chill song" :
+                                      r["ParentId"].empty() ? "Library song" : "Playlist song";
+            return {R"({"Items":[{"Id":")" + id + R"(","Name":")" + title +
+                    R"(","Artists":["Artist"],"RunTimeTicks":610000000}],"TotalRecordCount":1})"};
+        }
+        if (r.method == "/Audio/" + album_track + "/stream") return {mp3() + album_track};
+        if (r.method == "/Audio/" + playlist_track + "/stream") return {mp3() + playlist_track};
+        if (r.method == "/Audio/" + folder_track + "/stream") return {mp3() + folder_track};
+        if (r.method == "/Audio/" + genre_track + "/stream") return {mp3() + genre_track};
+        if (r.method == "/Audio/" + all_playlist_track + "/stream") return {mp3() + all_playlist_track};
+        return {"", 404};
+    });
+    auto c = fm::jellyfin_parse("server=" + s.url() + "\napi_key=jf-key\nuser=DJ\nlibrary=1\nplaylist=Mix\nplaylist=*\n"
+                                "parent_id=folder-id\ngenre=Rock\n");
+    c.dir = root.wstring();
+    Lists lists;
+    fm::jellyfin_start(&log_line, c, fm::jellyfin_sources(c), lists.sink());
+    CHECK(until([&] { return lists.size() == 5; }));
+    if (lists.size() == 5) {
+        CHECK(lists.got[0].name == "Jellyfin Library" && lists.got[0].tracks[0].id == "jellyfin-" + album_track);
+        CHECK(lists.got[1].name == "Mix" && lists.got[1].key == "playlist:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        CHECK(lists.got[2].index == -1 && lists.got[2].name == "Chill" &&
+              lists.got[2].key == "playlist:cccccccccccccccccccccccccccccccc");
+        CHECK(lists.got[3].name == "Jellyfin Folder folder-id" && lists.got[3].tracks[0].artist == "Artist");
+        CHECK(lists.got[4].name == "Jellyfin Rock" && lists.got[4].tracks[0].duration == 61);
+    }
+    CHECK(fm::server_songs("jellyfin-" + album_track) == &fm::jellyfin_songs());
+    const std::wstring cached = get("jellyfin-" + album_track);
+    CHECK(cached == (root / "cache" / "jellyfin" / (album_track + ".mp3")).wstring());
+    CHECK(!cached.empty() && slurp(cached) == mp3() + album_track);
+    for (const Request& r : s.seen())
+        if (r.method == "/Audio/" + album_track + "/stream")
+            CHECK(r["static"] == "false" && r["container"] == "mp3" &&
+                  r["audioCodec"] == "mp3" && r["UserId"] == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    fm::jellyfin_stop();
+    CHECK(!in_log("jf-key") && !in_log("name:password") && !in_log("secret=hidden"));
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv)
@@ -560,7 +632,8 @@ int wmain(int argc, wchar_t** argv)
         {"library by album", library_by_album}, {"songs", songs}, {"bitrate limit", bitrate_limit},
         {"refused login", refused_login}, {"server down, then up", server_down_then_up},
         {"hanging server", hanging_server}, {"not a Subsonic server", not_subsonic},
-        {"remembered lists", remembered_lists}, {"Plex on the shared cache", plex}};
+        {"remembered lists", remembered_lists}, {"Plex on the shared cache", plex},
+        {"Jellyfin catalog and cache", jellyfin}};
     for (const auto& [name, test] : tests) {
         const int before = failures;
         test();

@@ -1,5 +1,6 @@
 // server_music.cpp  --  HTTP and the song cache shared by the music servers (see server_music.hpp).
 #include "server_music.hpp"
+#include "jellyfin.hpp"
 #include "plex.hpp"
 #include "subsonic.hpp"
 
@@ -187,7 +188,7 @@ void SongCache::stop()
     if (thread_.joinable()) thread_.join();
 }
 
-std::wstring SongCache::base(const std::string& id) const   // "plex-123" -> <dir>\123
+std::wstring SongCache::base(const std::string& id) const   // id without its server prefix -> <dir>\<item id>
 {
     return dir_ + L"\\" + server::widen(id.substr(prefix_.size()));
 }
@@ -306,7 +307,7 @@ void SongCache::fetch_now(const std::string& id)
 
 SongCache* server_songs(const std::string& id)
 {
-    for (SongCache* c : {&plex_songs(), &subsonic_songs()})
+    for (SongCache* c : {&plex_songs(), &subsonic_songs(), &jellyfin_songs()})
         if (c->owns(id)) return c;
     return nullptr;
 }

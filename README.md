@@ -1,6 +1,6 @@
 # GTA6 Custom Radio
 
-Add your own stations to GTA VI's radio wheel. Play local music, YouTube playlists, Plex, Subsonic servers (Navidrome, Gonic) or Spotify. With game audio on, you can hear the music coming from your car, muffled through closed doors and fading as you walk away.
+Add your own stations to GTA VI's radio wheel. Play local music, YouTube playlists, Plex, Jellyfin, Subsonic servers (Navidrome, Gonic) or Spotify. With game audio on, you can hear the music coming from your car, muffled through closed doors and fading as you walk away.
 
 Rename the station, change controls and manage music from the pause menu. Add your own [station logo](#station-logo) with a single image file. Tune in from a car or a speaker, or let other drivers and shops pick Custom too. Want more than one station? Turn on [Multiple stations](#stations-of-your-own) and each folder or source gets its own place on the wheel. Turn on **Ad breaks** and Custom plays the game's own adverts and news between your songs.
 
@@ -117,6 +117,14 @@ Choose what to put on the wheel, then restart the game:
 
 Custom downloads songs from your server as you play and fetches the next one ahead. Plex has a separate cache in `cache\plex`. Set its size in `plex.txt` with `cache_mb` (default **2048 MiB**).
 
+### Jellyfin
+
+Start the game once, then open `jellyfin.txt` in your [radio folder](#where-your-files-live). Set `server=` to your Jellyfin address, such as `http://192.168.1.20:8096`, and `api_key=` to a key created in **Dashboard → API Keys**. Optionally set `user=` to a Jellyfin username; otherwise the first user is selected. HTTP sends the key in cleartext, so use HTTPS outside a trusted local network; Windows must trust the server's certificate.
+
+By default, `library=1` adds the user's whole music library. Set it to `0` to turn that source off. Add one `playlist=Name` line per playlist, or `playlist=*` for every playlist (the wildcard excludes playlists also named explicitly). You can also add `parent_id=` for a Jellyfin folder or playlist ID, and `genre=` for a genre; repeat either key for more sources. `limit=` caps the number of tracks in each source (`0` means all, up to 100,000). Songs are transcoded to MP3 as they are needed and kept in the separate `cache\jellyfin` folder; `cache_mb` sets its size limit (default **2048 MiB**).
+
+**Keep `jellyfin.txt` private.** The API key can access your server, and the mod never writes it to the log.
+
 ### Subsonic (Navidrome, Gonic and others)
 
 Start the game once, then open `subsonic.ini` in your [radio folder](#where-your-files-live). Fill in `server=` with the address and port you open in a browser, for example `http://192.168.1.20:4533`, and your `username=` and `password=`. Then restart the game.
@@ -144,7 +152,7 @@ Formats the mod can't play, such as Opus, are converted to MP3 by the server, wh
 With game audio on, open the **Stations** tab in the Custom Radio settings, turn on **Multiple stations** (or set `separate_stations=1` in `radio.ini`) and restart the game. Custom then plays your `music` folder, and every other source gets a station of its own on the radio wheel:
 
 - **A folder in `stations`** is a station. Put songs and a square `logo.png` in it: that's its logo on the wheel (with VISE 0.4 or newer) and on the Now Playing card. Restart the game after changing a logo.
-- **Spotify, Apple Music, TIDAL, the Media app, each YouTube link, each internet radio stream and each Plex or Subsonic playlist** you turned on become stations too. The mod makes a small folder for each one in `stations`, to keep its number, logo and settings.
+- **Spotify, Apple Music, TIDAL, the Media app, each YouTube link, each internet radio stream and each configured Plex, Jellyfin or Subsonic source** you turned on become stations too. The mod makes a small folder for each one in `stations`, to keep its number, logo and settings. Playlists added through `playlist=*` stay on Custom.
 - **Only want some of them?** In **Music sources → Your sources**, switch off the ones you don't want as stations (the apps have their own switches in that tab). They come off Custom right away, and their stations go the next time the game starts.
 
 Turn it off again and everything goes back into Custom. The folders and their settings are kept, but songs that are only in `stations` don't play.
@@ -208,7 +216,7 @@ These are the defaults for a fresh install (`controls_preset=custom`). Updates k
 
 DualSense, DualSense Edge and DualShock 4 work directly without DSX or DS4Windows. If your controller appears as an Xbox device, choose PlayStation under **Appearance → Controller icons**. This only changes the prompts.
 
-**Previous song:** For local, YouTube, Plex and Subsonic tracks, this restarts the current song once you're more than three seconds in. Press again near the beginning to go back a song. Spotify handles Previous itself.
+**Previous song:** For local, YouTube, Plex, Jellyfin and Subsonic tracks, this restarts the current song once you're more than three seconds in. Press again near the beginning to go back a song. Spotify handles Previous itself.
 
 **Seeking:** With Custom playing, release the accelerator or brake before using the triggers. A light press or a keyboard step moves one second. A full press moves five seconds by default. Adjust **Seek step** under **Controls → Controller - Radio wheel**. Hold to repeat. Live streams can't seek. Spotify controls depend on the player.
 
@@ -247,10 +255,10 @@ Open **Pause → Custom Radio Settings**, directly below **Settings**. There's n
 | I want to… | What to change |
 | :--- | :--- |
 | Match the other stations' volume | In **Playback**, start with Custom at **90%** and built-in stations at **100%**. With game audio, these are roughly equal. It varies by song. The two levels save separately. |
-| Play songs in order | Turn off **Playback → Shuffle** for local, YouTube, Plex and Subsonic tracks. Spotify follows if supported. The shuffle shortcut only changes the current session. |
+| Play songs in order | Turn off **Playback → Shuffle** for local, YouTube, Plex, Jellyfin and Subsonic tracks. Spotify follows if supported. The shuffle shortcut only changes the current session. |
 | Repeat a song | Hold **R3** on the radio wheel for 2 seconds while the song plays (**X** on Xbox, **Square** on PlayStation or `[` on keyboard with a controls preset); hold again to stop. **Playback → Repeat times** sets how many more times it plays (0 = until you stop it). Works on every source but live streams. If play / pause is also on R3, a quick press plays or pauses. |
 | Play music kept in another folder | Put a Windows shortcut to that folder in the `music` folder. Its songs play on Custom without being copied. |
-| Carry on after a restart | Turn on **Sources → Remember song position**. When the game starts again, Custom plays the song you were on, from where you left it. It works for the music folder, YouTube and SoundCloud links, Plex and Subsonic. Spotify, Apple Music and TIDAL remember on their own. |
+| Carry on after a restart | Turn on **Sources → Remember song position**. When the game starts again, Custom plays the song you were on, from where you left it. It works for the music folder, YouTube and SoundCloud links, Plex, Jellyfin and Subsonic. Spotify, Apple Music and TIDAL remember on their own. |
 | Resume where I left off when tuning back in | Turn off **Playback → Radio Clock**. By default, track lists keep moving while you're tuned away or out of range. Pausing stops the clock. Spotify and live streams are excluded. |
 | Even out quiet and loud songs | **Playback → Even out song volume** is on by default. Custom uses ReplayGain tags or measures the track. Adjust the target under **Advanced → Audio**. Changes start with the next song. |
 | Hear Custom in other cars | With game audio on, set **World → Genre filter** to **Any taste**, then adjust **Custom Radio chance**. At 10%, about one in ten eligible station choices is Custom. Clubs and shops with one fixed station play Custom by the same chance (**Clubs and shops with fixed music**). Radios already playing don't change. Choose **Off** to stop new picks. For different chances in cars and in places (shops, bars, clubs), set `car_share` and `place_share` in `radio.ini`. |
@@ -347,14 +355,14 @@ Turn off **Custom Radio** in the launcher but leave the integrated host on. Sele
 
 Larp usually keeps its executable in `bin`. If `vodka.exe` is in the main folder, look for `plugins` right there.
 
-**Back up** `music`, `removed-music`, `radio.ini`, `youtube.txt`, `plex.txt`, `subsonic.ini`, `logo.png` and any custom theme files before moving installations.
+**Back up** `music`, `removed-music`, `radio.ini`, `youtube.txt`, `plex.txt`, `jellyfin.txt`, `subsonic.ini`, `logo.png` and any custom theme files before moving installations.
 
 <details>
 <summary>Free up space or reset saved playback</summary>
 
 Close the game first.
 
-- `cache` holds downloaded YouTube songs, the separate `cache\plex` and `cache\subsonic` folders and the remembered Subsonic lists in `subsonic-lists.json`. Clear only the cache you want to rebuild. The mod will download those songs again.
+- `cache` holds downloaded YouTube songs, the separate `cache\plex`, `cache\jellyfin` and `cache\subsonic` folders and the remembered Subsonic lists in `subsonic-lists.json`. Clear only the cache you want to rebuild. The mod will download those songs again.
 - `tools` contains YouTube helpers. Missing tools download again if `youtube_auto_download=1`.
 - `loudness.txt` stores measurements. Deleting it makes the mod measure songs again.
 - `state.ini` remembers the last station and source. Remove it only to forget those choices.
@@ -378,7 +386,7 @@ To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 
 ## FAQ
 
-**Can I add music while playing?** Yes. Add files to `music` or links under **Sources → YouTube Links**. Plex and Subsonic configuration changes need a restart.
+**Can I add music while playing?** Yes. Add files to `music` or links under **Sources → YouTube Links**. Plex, Jellyfin and Subsonic configuration changes need a restart.
 
 **Can I use Spotify Free?** Yes. The mod doesn't require Premium. Ads and [Spotify's playback rules](https://support.spotify.com/us/article/shuffle-play/) still apply.
 
@@ -426,7 +434,7 @@ To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 
 **Save the logs before restarting.** In the radio folder, `radio.log` covers the current run and `radio.log.1` keeps the previous non-empty log. Another restart can replace it. If there's no radio log, send `vise.log` from beside your standalone runner executable.
 
-[Report a problem](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/issues) with your runner, VISE and radio versions, the source, steps and symptoms. For cuts or crackling, include the track and approximate time. For missing or overlapping UI, include a screenshot and HUD size. Remove private details. Never post tokens, `plex.txt` or `subsonic.ini`.
+[Report a problem](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/issues) with your runner, VISE and radio versions, the source, steps and symptoms. For cuts or crackling, include the track and approximate time. For missing or overlapping UI, include a screenshot and HUD size. Remove private details. Never post tokens, `plex.txt`, `jellyfin.txt` or `subsonic.ini`.
 
 ## Known limitations
 

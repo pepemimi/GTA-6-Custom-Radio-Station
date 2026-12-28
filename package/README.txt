@@ -2,7 +2,7 @@ GTA6 CUSTOM RADIO
 =================
 
 Play your own station in GTA VI. Use local music, YouTube playlists, Plex,
-Subsonic servers (Navidrome, Gonic) or Spotify in a car or at a speaker.
+Jellyfin, Subsonic servers (Navidrome, Gonic) or Spotify in a car or at a speaker.
 
 Rename your station and change controls in the pause menu. Use your own logo.
 Turn on Ad breaks and Custom plays the game's own adverts and news between songs.
@@ -177,6 +177,26 @@ Custom downloads songs from your server as you play and fetches the next one
 ahead. Plex has a separate cache in cache\plex. Set its size in plex.txt with
 cache_mb (default 2048 MiB).
 
+Jellyfin
+~~~~~~~~
+
+Start the game once, then open jellyfin.txt in your radio folder. Set server=
+to your Jellyfin address, such as http://192.168.1.20:8096, and api_key= to a
+key created in Dashboard > API Keys. Optionally set user= to a Jellyfin username;
+otherwise the first user is used. HTTP sends the key in cleartext, so use HTTPS
+outside a trusted local network. Windows must trust the server's certificate.
+
+By default, library=1 adds the whole music library. Set it to 0 to turn that
+source off. Add playlist=Name for a playlist or playlist=* for every playlist;
+use one playlist= line for each selection. parent_id= adds a Jellyfin folder or
+playlist ID, and genre= adds a genre; repeat either key for more sources.
+limit= caps each source at the chosen number of tracks (0 means all, up to
+100000). Songs are transcoded to MP3 and saved in cache\jellyfin. Set cache_mb=
+to change the cache limit (default 2048 MiB).
+
+Keep jellyfin.txt private. The API key can access your server, and the mod
+doesn't write it to radio.log.
+
 Subsonic (Navidrome, Gonic and others)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -269,7 +289,7 @@ DualSense, DualSense Edge and DualShock 4 work directly without DSX or DS4Window
 If your controller appears as an Xbox device, choose PlayStation under Appearance
 > Controller icons. This only changes the prompts.
 
-Previous song: For local, YouTube, Plex and Subsonic tracks, this restarts the
+Previous song: For local, YouTube, Plex, Jellyfin and Subsonic tracks, this restarts the
 current song once you're more than three seconds in. Press again near the
 beginning to go back a song. Spotify handles Previous itself.
 
@@ -340,7 +360,7 @@ Match the other stations' volume
   separately.
 
 Play songs in order
-  Turn off Playback > Shuffle for local, YouTube, Plex and Subsonic tracks.
+  Turn off Playback > Shuffle for local, YouTube, Plex, Jellyfin and Subsonic tracks.
   Spotify follows if supported. The shuffle shortcut only changes the current
   session.
 
@@ -499,7 +519,7 @@ Frontier:
 Larp usually keeps its executable in bin. If vodka.exe is in the main folder, look
 for plugins right there.
 
-Back up music, removed-music, radio.ini, youtube.txt, plex.txt, subsonic.ini,
+Back up music, removed-music, radio.ini, youtube.txt, plex.txt, jellyfin.txt, subsonic.ini,
 logo.png and any custom theme files before moving installations.
 
 Free up space or reset saved playback
@@ -507,8 +527,8 @@ Free up space or reset saved playback
 
 Close the game first.
 
-- cache holds downloaded YouTube songs, the separate cache\plex and
-  cache\subsonic folders and the remembered Subsonic lists. Clear only the cache
+- cache holds downloaded YouTube songs, the separate cache\plex,
+  cache\jellyfin and cache\subsonic folders and the remembered Subsonic lists. Clear only the cache
   you want to rebuild. The mod will download those songs again.
 - tools contains YouTube helpers. Missing tools download again if
   youtube_auto_download=1.
@@ -540,7 +560,7 @@ FAQ
 ---
 
 Can I add music while playing? Yes. Add files to music or links under Sources >
-YouTube Links. Plex and Subsonic configuration changes need a restart.
+YouTube Links. Plex, Jellyfin and Subsonic configuration changes need a restart.
 
 Can I use Spotify Free? Yes. The mod doesn't require Premium. Ads and Spotify's
 playback rules still apply.
@@ -645,7 +665,7 @@ executable.
 Report a problem with your runner, VISE and radio versions, the source, steps and
 symptoms. For cuts or crackling, include the track and approximate time. For
 missing or overlapping UI, include a screenshot and HUD size. Remove private
-details. Never post tokens, plex.txt or subsonic.ini.
+details. Never post tokens, plex.txt, jellyfin.txt or subsonic.ini.
 
 KNOWN LIMITATIONS
 -----------------
