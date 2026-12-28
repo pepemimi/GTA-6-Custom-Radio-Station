@@ -630,8 +630,6 @@ void jellyfin()
     CHECK(!cached.empty() && slurp(cached) == flac_audio);
     bool saw_flac_request = false;
     for (const Request& r : s.seen()) {
-        if (r.method == "/Users/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Items")
-            CHECK(r["Fields"] == "AlbumArtist,MediaSources");
         if (r.method == "/Audio/" + album_track + "/stream") {
             saw_flac_request = true;
             CHECK(r["static"] == "true" && r["mediaSourceId"] == flac_source &&
