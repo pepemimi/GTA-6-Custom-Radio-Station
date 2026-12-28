@@ -52,7 +52,12 @@ std::atomic<bool> g_quit{false};
 std::thread g_lister;
 std::string g_user_id;
 std::mutex g_info_mu;
-std::map<std::string, std::string> g_titles;
+struct TrackInfo {
+    std::string media_source;
+    std::string extension;
+    std::string title;
+};
+std::map<std::string, TrackInfo> g_info;
 
 #define L(...) do { if (g_log) g_log(__VA_ARGS__); } while (0)
 
@@ -101,6 +106,50 @@ std::string text(const Json& j, const char* key)
     return {};
 }
 
+std::string extension_for(std::string container, std::string codec)
+{
+    container = lower(container);
+    codec = lower(codec);
+    if (container == "mp3") return ".mp3";
+    if (container == "flac") return ".flac";
+    if (container == "ogg") return codec == "vorbis" || codec.empty() ? ".ogg" : "";
+    if (container == "wav") return ".wav";
+    if (container == "mp4" || container == "m4a" || container == "m4b" || container == "mov") return ".m4a";
+    if (container == "aac") return ".aac";
+    if (container == "asf" || container == "wma") return ".wma";
+    return {};
+}
+
+TrackInfo track_info(const Json& item, const std::string& title)
+{
+    TrackInfo info;
+    info.title = title;
+    const Json* media_sources = item.get("MediaSources");
+    if (!media_sources || media_sources->kind != Json::Arr) return info;
+
+    for (const Json& media : media_sources->arr) {
+        if (media.kind != Json::Obj) continue;
+        const std::string id = media.s("Id");
+        const Json* streams = media.get("MediaStreams");
+        std::string codec;
+        int channels = 0;
+        if (streams && streams->kind == Json::Arr) {
+            for (const Json& stream : streams->arr) {
+                if (stream.kind != Json::Obj || stream.s("Type") != "Audio") continue;
+                codec = stream.s("Codec");
+                channels = (int)stream.n("Channels");
+                break;
+            }
+        }
+        const std::string ext = extension_for(media.s("Container"), codec);
+        if (!valid_id(id) || ext.empty() || channels < 1 || channels > 2) continue;
+        info.media_source = id;
+        info.extension = ext;
+        return info;
+    }
+    return info;
+}
+
 unsigned long http_get(const std::string& url, std::string* body, const std::wstring& file = {})
 {
     server::Get get;
@@ -134,7 +183,7 @@ bool tracks_page(const std::string& filter, size_t start, std::vector<YtTrack>& 
     if (start >= cap) return true;
     const size_t limit = std::min(kPageSize, cap - start);
     std::string path = "/Users/" + g_user_id +
-        "/Items?IncludeItemTypes=Audio&Recursive=true&Fields=AlbumArtist&StartIndex=" +
+        "/Items?IncludeItemTypes=Audio&Recursive=true&Fields=AlbumArtist,MediaSources&StartIndex=" +
         std::to_string(start) + "&Limit=" + std::to_string(limit) + filter;
     if (filter.empty())
         path += "&SortBy=AlbumArtist,Album,ParentIndexNumber,IndexNumber,SortName";
@@ -172,7 +221,7 @@ bool tracks_page(const std::string& filter, size_t start, std::vector<YtTrack>& 
         if (track.title.empty()) track.title = id;
         {
             std::lock_guard<std::mutex> lk(g_info_mu);
-            g_titles[track.id] = track.artist.empty() ? track.title : track.artist + " - " + track.title;
+            g_info[track.id] = track_info(item, track.artist.empty() ? track.title : track.artist + " - " + track.title);
         }
         out.push_back(std::move(track));
     }
@@ -313,22 +362,41 @@ void lister(std::vector<JellyfinSource> wanted,
 std::string fetch(const std::string& id, const std::wstring& file)
 {
     if (id.rfind("jellyfin-", 0) != 0 || !valid_id(id.substr(9))) return {};
-    std::string title;
+    TrackInfo info;
     {
         std::lock_guard<std::mutex> lk(g_info_mu);
-        const auto it = g_titles.find(id);
-        if (it != g_titles.end()) title = it->second;
+        const auto it = g_info.find(id);
+        if (it != g_info.end()) info = it->second;
     }
+    if (info.title.empty()) info.title = id;
     const ULONGLONG start = GetTickCount64();
+    unsigned long status = 0;
+    std::string extension = info.extension;
+    if (!info.media_source.empty()) {
+        const std::string path = "/Audio/" + id.substr(9) + "/stream?static=true&mediaSourceId=" +
+            url_encode(info.media_source) + "&UserId=" + g_user_id;
+        status = http_get(g_cfg.server + path, nullptr, file);
+        if (status == 200) {
+            L("jellyfin: got %s (%s, %.1f s)", info.title.c_str(), extension.c_str() + 1,
+              (GetTickCount64() - start) / 1000.0);
+            return extension;
+        }
+        if (g_quit || status == 0 || status == 401 || status == 403) {
+            if (!g_quit) L("jellyfin: couldn't get %s from the server (HTTP %lu)", info.title.c_str(), status);
+            return {};
+        }
+        L("jellyfin: direct stream unavailable for %s (HTTP %lu); trying MP3", info.title.c_str(), status);
+    }
+    extension = ".mp3";
     const std::string path = "/Audio/" + id.substr(9) +
         "/stream?static=false&container=mp3&audioCodec=mp3&audioBitRate=320000&maxAudioChannels=2&UserId=" + g_user_id;
-    const unsigned long status = http_get(g_cfg.server + path, nullptr, file);
+    status = http_get(g_cfg.server + path, nullptr, file);
     if (status == 200) {
-        L("jellyfin: got %s (mp3, %.1f s)", title.empty() ? id.c_str() : title.c_str(),
+        L("jellyfin: got %s (mp3, %.1f s)", info.title.c_str(),
           (GetTickCount64() - start) / 1000.0);
-        return ".mp3";
+        return extension;
     }
-    if (!g_quit) L("jellyfin: couldn't get %s from the server (HTTP %lu)", title.empty() ? id.c_str() : title.c_str(), status);
+    if (!g_quit) L("jellyfin: couldn't get %s from the server (HTTP %lu)", info.title.c_str(), status);
     return {};
 }
 
@@ -397,7 +465,7 @@ void jellyfin_start(LogFn log, const JellyfinConfig& cfg, std::vector<JellyfinSo
     g_quit = false;
     {
         std::lock_guard<std::mutex> lk(g_info_mu);
-        g_titles.clear();
+        g_info.clear();
     }
     CreateDirectoryW((cfg.dir + L"\\cache").c_str(), nullptr);
     L("jellyfin: server %s, %zu source(s) asked for in jellyfin.txt", g_cfg.server.c_str(), wanted.size());

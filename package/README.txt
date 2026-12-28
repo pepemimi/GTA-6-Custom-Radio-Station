@@ -191,8 +191,10 @@ source off. Add playlist=Name for a playlist or playlist=* for every playlist;
 use one playlist= line for each selection. parent_id= adds a Jellyfin folder or
 playlist ID, and genre= adds a genre; repeat either key for more sources.
 limit= caps each source at the chosen number of tracks (0 means all, up to
-100000). Songs are transcoded to MP3 and saved in cache\jellyfin. Set cache_mb=
-to change the cache limit (default 2048 MiB).
+100000). Supported formats are downloaded as-is, including FLAC; unsupported
+formats and multichannel audio are transcoded to stereo MP3 as needed. Songs
+are saved in cache\jellyfin. Set cache_mb= to change the cache limit
+(default 2048 MiB).
 
 Keep jellyfin.txt private. The API key can access your server, and the mod
 doesn't write it to radio.log.

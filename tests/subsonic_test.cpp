@@ -565,6 +565,8 @@ void jellyfin()
     const std::string folder_track = "33333333333333333333333333333333";
     const std::string genre_track = "44444444444444444444444444444444";
     const std::string all_playlist_track = "55555555555555555555555555555555";
+    const std::string flac_source = "ffffffffffffffffffffffffffffffff";
+    const std::string flac_audio = "fLaC" + std::string(100, 'f');
     Server s([&](const Request& r) -> Response {
         if (r.raw.find("X-Emby-Token: jf-key") == std::string::npos) return {"", 401};
         if (r.method == "/Users")
@@ -581,13 +583,30 @@ void jellyfin()
                                       r["ParentId"] == "folder-id" ? "Folder song" :
                                       r["ParentId"] == "cccccccccccccccccccccccccccccccc" ? "Chill song" :
                                       r["ParentId"].empty() ? "Library song" : "Playlist song";
+            std::string source;
+            if (id == album_track)
+                source = R"(,"MediaSources":[{"Id":")" + flac_source +
+                         R"(","Container":"flac","MediaStreams":[{"Type":"Audio","Codec":"flac","Channels":2}]}])";
+            else if (id == playlist_track)
+                source = R"(,"MediaSources":[{"Id":"dddddddddddddddddddddddddddddddd","Container":"flac","MediaStreams":[{"Type":"Audio","Codec":"flac","Channels":6}]}])";
+            else if (id == folder_track)
+                source = R"(,"MediaSources":[{"Id":"cccccccccccccccccccccccccccccccc","Container":"flac","MediaStreams":[{"Type":"Audio","Codec":"flac","Channels":2}]}])";
+            else if (id == genre_track)
+                source = R"(,"MediaSources":[{"Id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","Container":"ogg","MediaStreams":[{"Type":"Audio","Codec":"opus","Channels":2}]}])";
             return {R"({"Items":[{"Id":")" + id + R"(","Name":")" + title +
-                    R"(","Artists":["Artist"],"RunTimeTicks":610000000}],"TotalRecordCount":1})"};
+                    R"(","Artists":["Artist"],"RunTimeTicks":610000000)" + source + R"(}],"TotalRecordCount":1})"};
         }
-        if (r.method == "/Audio/" + album_track + "/stream") return {mp3() + album_track};
-        if (r.method == "/Audio/" + playlist_track + "/stream") return {mp3() + playlist_track};
-        if (r.method == "/Audio/" + folder_track + "/stream") return {mp3() + folder_track};
-        if (r.method == "/Audio/" + genre_track + "/stream") return {mp3() + genre_track};
+        if (r.method == "/Audio/" + album_track + "/stream" && r["static"] == "true" &&
+            r["mediaSourceId"] == flac_source)
+            return {flac_audio};
+        if (r.method == "/Audio/" + playlist_track + "/stream" && r["static"] == "false")
+            return {mp3() + playlist_track};
+        if (r.method == "/Audio/" + folder_track + "/stream" && r["static"] == "true")
+            return {"", 404};
+        if (r.method == "/Audio/" + folder_track + "/stream" && r["static"] == "false")
+            return {mp3() + folder_track};
+        if (r.method == "/Audio/" + genre_track + "/stream" && r["static"] == "false")
+            return {mp3() + genre_track};
         if (r.method == "/Audio/" + all_playlist_track + "/stream") return {mp3() + all_playlist_track};
         return {"", 404};
     });
@@ -607,12 +626,56 @@ void jellyfin()
     }
     CHECK(fm::server_songs("jellyfin-" + album_track) == &fm::jellyfin_songs());
     const std::wstring cached = get("jellyfin-" + album_track);
-    CHECK(cached == (root / "cache" / "jellyfin" / (album_track + ".mp3")).wstring());
-    CHECK(!cached.empty() && slurp(cached) == mp3() + album_track);
-    for (const Request& r : s.seen())
-        if (r.method == "/Audio/" + album_track + "/stream")
+    CHECK(cached == (root / "cache" / "jellyfin" / (album_track + ".flac")).wstring());
+    CHECK(!cached.empty() && slurp(cached) == flac_audio);
+    bool saw_flac_request = false;
+    for (const Request& r : s.seen()) {
+        if (r.method == "/Users/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Items")
+            CHECK(r["Fields"] == "AlbumArtist,MediaSources");
+        if (r.method == "/Audio/" + album_track + "/stream") {
+            saw_flac_request = true;
+            CHECK(r["static"] == "true" && r["mediaSourceId"] == flac_source &&
+                  r["UserId"] == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        }
+    }
+    CHECK(saw_flac_request);
+    const std::wstring fallback = get("jellyfin-" + genre_track);
+    CHECK(fallback == (root / "cache" / "jellyfin" / (genre_track + ".mp3")).wstring());
+    CHECK(!fallback.empty() && slurp(fallback) == mp3() + genre_track);
+    bool saw_fallback = false;
+    for (const Request& r : s.seen()) {
+        if (r.method == "/Audio/" + genre_track + "/stream") {
+            saw_fallback = true;
             CHECK(r["static"] == "false" && r["container"] == "mp3" &&
                   r["audioCodec"] == "mp3" && r["UserId"] == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        }
+    }
+    CHECK(saw_fallback);
+    const std::wstring multichannel = get("jellyfin-" + playlist_track);
+    CHECK(multichannel == (root / "cache" / "jellyfin" / (playlist_track + ".mp3")).wstring());
+    CHECK(!multichannel.empty() && slurp(multichannel) == mp3() + playlist_track);
+    bool saw_multichannel_fallback = false;
+    for (const Request& r : s.seen()) {
+        if (r.method == "/Audio/" + playlist_track + "/stream") {
+            saw_multichannel_fallback = true;
+            CHECK(r["static"] == "false" && r["container"] == "mp3" &&
+                  r["audioCodec"] == "mp3");
+        }
+    }
+    CHECK(saw_multichannel_fallback);
+    const std::wstring failed_direct = get("jellyfin-" + folder_track);
+    CHECK(failed_direct == (root / "cache" / "jellyfin" / (folder_track + ".mp3")).wstring());
+    CHECK(!failed_direct.empty() && slurp(failed_direct) == mp3() + folder_track);
+    bool saw_direct_failure = false, saw_direct_fallback = false;
+    for (const Request& r : s.seen()) {
+        if (r.method == "/Audio/" + folder_track + "/stream" && r["static"] == "true")
+            saw_direct_failure = true;
+        if (r.method == "/Audio/" + folder_track + "/stream" && r["static"] == "false") {
+            saw_direct_fallback = true;
+            CHECK(r["container"] == "mp3" && r["audioCodec"] == "mp3");
+        }
+    }
+    CHECK(saw_direct_failure && saw_direct_fallback);
     fm::jellyfin_stop();
     CHECK(!in_log("jf-key") && !in_log("name:password") && !in_log("secret=hidden"));
 }
